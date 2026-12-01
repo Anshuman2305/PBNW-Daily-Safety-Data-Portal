@@ -1,0 +1,2145 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PBNW Daily Safety Data Portal — ISO, NML HQ</title>
+
+  <!-- Site Configuration (Google Apps Script URL & Optional Token) -->
+  <script src="./config.js"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+
+  <!-- jsPDF & jsPDF-AutoTable -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <style>
+    html.dark {
+      color-scheme: dark;
+    }
+    html.light {
+      color-scheme: light;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Make native date picker overlay clickable across the entire calendar icon button */
+    .date-picker-overlay::-webkit-calendar-picker-indicator {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    /* Hide number input spinners for clean enterprise UI */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Print styling: print only the A4 preview paper cleanly */
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #pdfPreviewPaper,
+      #pdfPreviewPaper * {
+        visibility: visible !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      #pdfPreviewPaper {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 12mm !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- ===================================================================== -->
+  <!-- TOP NAVIGATION BAR                                                    -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center shadow-md shrink-0">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white truncate">
+                PBNW Daily Safety Data Portal
+              </h1>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                PBNW
+              </span>
+            </div>
+            <p class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+              Pakri Barwadih North West • Internal Safety Organisation (ISO), NML HQ
+            </p>
+          </div>
+        </div>
+
+        <!-- Right Controls: Refresh Sync + Theme Toggle -->
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Manual Sync Refresh Button -->
+          <button type="button" id="syncNowBtn" onclick="syncWithGoogleSheets({ showFeedback: true })"
+            class="hidden p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition"
+            title="Refresh Data from Database" aria-label="Refresh Data from Database">
+            <i id="syncNowIcon" data-lucide="refresh-cw" class="w-4 h-4"></i>
+          </button>
+
+          <button type="button" id="themeToggleBtn" onclick="toggleTheme()"
+            class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition"
+            title="Toggle Light / Dark Mode" aria-label="Toggle Light / Dark Mode">
+            <i id="themeIconSun" data-lucide="sun" class="w-4 h-4 hidden"></i>
+            <i id="themeIconMoon" data-lucide="moon" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-1 -mb-px overflow-x-auto pb-0.5" aria-label="Portal Navigation">
+        <button type="button" id="tabBtn-entry" onclick="switchTab('entry')"
+          class="tab-btn flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition whitespace-nowrap">
+          <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+          <span>Data Entry &amp; Export</span>
+        </button>
+        <button type="button" id="tabBtn-archive" onclick="switchTab('archive')"
+          class="tab-btn flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition whitespace-nowrap">
+          <i data-lucide="folder-archive" class="w-4 h-4"></i>
+          <span>Exported PDFs Archive</span>
+          <span id="archiveCountBadge" class="ml-1 px-2 py-0.5 rounded-full text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">0</span>
+        </button>
+        <button type="button" id="tabBtn-dashboard" onclick="switchTab('dashboard')"
+          class="tab-btn flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition whitespace-nowrap">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>Monthly Statistics Dashboard</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN CONTENT                                                          -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: DATA ENTRY & EXPORT                                          -->
+    <!-- =================================================================== -->
+    <section id="tabPanel-entry" class="space-y-5">
+      <!-- Metadata & Controls Card -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
+            <!-- Static Read-Only Project Badge (Strictly PBNW) -->
+            <div>
+              <span class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                Name of Coal Mining Project
+              </span>
+              <div class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/70">
+                <i data-lucide="hard-hat" class="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0"></i>
+                <span class="text-sm font-bold text-blue-900 dark:text-blue-200 tracking-wide">PBNW</span>
+                <span class="ml-auto text-[11px] font-semibold px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-900/70 text-blue-700 dark:text-blue-300">
+                  Dedicated Portal
+                </span>
+              </div>
+            </div>
+
+            <!-- Report Date Picker -->
+            <div>
+              <label for="reportDateDisplay" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                Report Date (DD/MM/YYYY)
+              </label>
+              <div class="relative flex items-center">
+                <input type="text" id="reportDateDisplay" placeholder="DD/MM/YYYY" maxlength="10" inputmode="numeric"
+                  oninput="handleDateTextInput(this)" onblur="handleDateTextBlur(this)"
+                  class="w-full pl-4 pr-11 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" />
+                <div class="absolute right-2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-600 dark:hover:text-blue-400 transition">
+                  <i data-lucide="calendar" class="w-4 h-4 pointer-events-none"></i>
+                  <input type="date" id="reportDateInput" onchange="handleDateChange()"
+                    onclick="try { if (this.showPicker) this.showPicker(); } catch (e) {}"
+                    title="Pick date from calendar" aria-label="Pick date from calendar"
+                    class="date-picker-overlay absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PDF Filename Preview -->
+          <div class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300">
+            <i data-lucide="file-text" class="w-4 h-4 text-red-500 shrink-0"></i>
+            <span class="font-medium">PDF Output:</span>
+            <span id="pdfFilenamePreview" class="font-bold text-slate-900 dark:text-white truncate">Daily Safety Data PBNW - --.--.----.pdf</span>
+          </div>
+        </div>
+
+        <!-- Overwrite Warning Banner -->
+        <div id="overwriteBanner" class="hidden mt-4 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start sm:items-center gap-2.5 text-amber-800 dark:text-amber-200 text-sm">
+            <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5 sm:mt-0"></i>
+            <span id="overwriteBannerText" class="font-medium">A report for this date already exists. Saving will overwrite it.</span>
+          </div>
+          <button type="button" onclick="loadExistingDateData()"
+            class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition shrink-0 shadow-sm">
+            Load Existing Data
+          </button>
+        </div>
+      </div>
+
+      <!-- Data Entry Table Card -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">Daily Safety Data Collection from CMPs</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Enter values for Mine Area (left) and Outside Mine Area (right). Totals update automatically.</p>
+          </div>
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 self-start sm:self-auto">
+            13 Key Safety Parameters
+          </span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 text-xs uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
+                <th rowspan="2" class="py-3 px-3 text-center w-14 font-bold border-r border-slate-200 dark:border-slate-700">Sl. No.</th>
+                <th rowspan="2" class="py-3 px-4 font-bold min-w-[260px] border-r border-slate-200 dark:border-slate-700">Key Safety Parameter</th>
+                <th colspan="2" class="py-2 px-3 text-center font-bold border-b border-r border-slate-200 dark:border-slate-700">Value</th>
+                <th rowspan="2" class="py-3 px-3 text-center w-28 font-bold border-r border-slate-200 dark:border-slate-700">Total</th>
+                <th rowspan="2" class="py-3 px-4 font-bold min-w-[180px]">Remarks</th>
+              </tr>
+              <tr class="bg-slate-100/70 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
+                <th class="py-2 px-3 text-center w-40 font-bold border-r border-slate-200 dark:border-slate-700">Mine Area</th>
+                <th class="py-2 px-3 text-center w-40 font-bold border-r border-slate-200 dark:border-slate-700">Outside Mine Area</th>
+              </tr>
+            </thead>
+            <tbody id="entryTableBody" class="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+              <!-- Populated dynamically by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Action Buttons Footer -->
+        <div class="px-5 py-4 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <button type="button" onclick="clearEntryForm()"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-sm font-semibold transition">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            <span>Clear Form</span>
+          </button>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" onclick="previewCurrentPDF()"
+              class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-sm font-semibold transition shadow-sm">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+              <span>Preview PDF</span>
+            </button>
+
+            <button type="button" id="saveOnlyBtn" onclick="saveRecordOnly()"
+              class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-semibold transition shadow-sm">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span>Save Record</span>
+            </button>
+
+            <button type="button" id="saveAndExportBtn" onclick="saveAndExportPDF()"
+              class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-semibold transition shadow-md">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Save &amp; Export PDF</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: EXPORTED PDFs ARCHIVE                                        -->
+    <!-- =================================================================== -->
+    <section id="tabPanel-archive" class="hidden space-y-5">
+      <!-- Archive Toolbar -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
+          <!-- Search -->
+          <div class="relative flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input type="text" id="archiveSearchInput" oninput="renderArchive()" placeholder="Search PBNW reports by date or remarks..."
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition" />
+          </div>
+
+          <!-- Month Filter -->
+          <select id="archiveMonthFilter" onchange="renderArchive()"
+            class="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none">
+            <option value="ALL">All Months</option>
+          </select>
+        </div>
+
+        <!-- Backup & Restore -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button type="button" onclick="exportBackupJSON()"
+            class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">
+            <i data-lucide="database-backup" class="w-4 h-4"></i>
+            <span>Export JSON Backup</span>
+          </button>
+
+          <label class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>Import JSON Restore</span>
+            <input type="file" id="importJsonInput" accept="application/json,.json" onchange="importBackupJSON(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Archive List -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">Saved Daily PDF Reports</h2>
+            <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">PBNW</span>
+          </div>
+          <span class="text-xs text-slate-500 dark:text-slate-400">One record per date (newest first)</span>
+        </div>
+
+        <div id="archiveListContainer" class="divide-y divide-slate-200 dark:divide-slate-800">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: MONTHLY STATISTICS DASHBOARD                                 -->
+    <!-- =================================================================== -->
+    <section id="tabPanel-dashboard" class="hidden space-y-6">
+      <!-- Dashboard Filter Bar -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white">PBNW Monthly Safety Statistics</h2>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300">PBNW</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Aggregated daily safety performance for Pakri Barwadih North West (PBNW)</p>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <label for="dashMonthSelect" class="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Month:</label>
+          <select id="dashMonthSelect" onchange="renderDashboard()"
+            class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none">
+          </select>
+        </div>
+      </div>
+
+      <!-- 6 KPI Cards -->
+      <div id="kpiCardsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+        <!-- Populated dynamically by JS -->
+      </div>
+
+      <!-- Monthly Consolidated Summary Table -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Monthly Consolidated Summary</h3>
+            <p id="monthlySummarySubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Project: PBNW</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" onclick="exportMonthlyCSV()"
+              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+              <span>Export CSV</span>
+            </button>
+            <button type="button" onclick="exportMonthlyPDF()"
+              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition shadow-sm">
+              <i data-lucide="file-down" class="w-4 h-4"></i>
+              <span>Export Monthly PDF</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 text-xs uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
+                <th class="py-3 px-3 text-center w-14 font-bold border-r border-slate-200 dark:border-slate-700">Sl. No.</th>
+                <th class="py-3 px-4 font-bold min-w-[260px] border-r border-slate-200 dark:border-slate-700">Key Safety Parameter</th>
+                <th class="py-3 px-4 text-center w-36 font-bold border-r border-slate-200 dark:border-slate-700">Mine Area</th>
+                <th class="py-3 px-4 text-center w-40 font-bold border-r border-slate-200 dark:border-slate-700">Outside Mine Area</th>
+                <th class="py-3 px-4 text-center w-32 font-bold">Total</th>
+              </tr>
+            </thead>
+            <tbody id="monthlySummaryBody" class="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+              <!-- Populated dynamically by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- CRISP A4 PDF PREVIEW MODAL                                            -->
+  <!-- ===================================================================== -->
+  <div id="pdfPreviewModal" onclick="if (event.target === this) closePdfModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-3 sm:p-6">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <i data-lucide="file-text" class="w-5 h-5 text-red-500 shrink-0"></i>
+          <h3 id="pdfModalTitle" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">PDF Preview</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="window.print()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+            <span>Print</span>
+          </button>
+          <button type="button" id="pdfModalDownloadBtn"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Download PDF</span>
+          </button>
+          <button type="button" onclick="closePdfModal()"
+            class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition" aria-label="Close Preview">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Body: Crisp A4 HTML Document Preview -->
+      <div class="flex-1 bg-slate-200 dark:bg-slate-950 p-3 sm:p-6 overflow-y-auto flex justify-center">
+        <div id="pdfPreviewPaper" class="w-full max-w-[794px] bg-white text-black shadow-xl border border-slate-300 p-6 sm:p-10 h-fit">
+          <!-- Populated dynamically with exact A4 layout -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- CUSTOM CONFIRMATION MODAL (NO alert() / confirm())                    -->
+  <!-- ===================================================================== -->
+  <div id="confirmModal" onclick="if (event.target === this) closeConfirmModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md p-6">
+      <div class="flex items-start gap-3.5">
+        <div class="p-2.5 rounded-xl bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 shrink-0">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirmModalTitle" class="text-base font-bold text-slate-900 dark:text-white">Delete Record?</h3>
+          <p id="confirmModalMessage" class="text-sm text-slate-600 dark:text-slate-300 mt-1">This action cannot be undone.</p>
+        </div>
+      </div>
+      <div class="mt-6 flex items-center justify-end gap-2.5">
+        <button type="button" onclick="closeConfirmModal()"
+          class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold transition">
+          Cancel
+        </button>
+        <button type="button" id="confirmDeleteBtn" onclick="confirmDeleteRecord()"
+          class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-sm font-semibold transition">
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOAST NOTIFICATION CONTAINER                                          -->
+  <!-- ===================================================================== -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION JAVASCRIPT                                                -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS & CONFIGURATION (STRICTLY PBNW)
+    // =========================================================================
+    const SITE_CONFIG = window.PBNW_CONFIG || {};
+    const PROJECT_NAME = SITE_CONFIG.PROJECT_NAME || 'PBNW';
+    const STORAGE_KEY = 'pbnw_safety_data_records_v1';
+    const THEME_KEY = 'pbnw_safety_theme_v1';
+    const PENDING_SYNC_KEY = 'pbnw_pending_sync_v1';
+
+    /**
+     * All 13 Official Key Safety Parameters
+     * type:
+     *   - 'pair'   : two numeric inputs separated by '/' (e.g., 4/3)
+     *   - 'number' : single non-negative integer
+     *   - 'flex'   : flexible numeric or slash-separated text (e.g., 30 or 30/30 or 0/0/0/0/0)
+     */
+    const PARAMETERS = [
+      { id: 1,  label: 'Pep Talks/Tool Box Talks (Nos/Nos.)', type: 'pair', placeholders: ['Pep', 'TBT'] },
+      { id: 2,  label: 'Spot Safety Appreciation Awards (Nos.)', type: 'number' },
+      { id: 3,  label: 'Safety Initiative of the Day (Nos.)', type: 'number' },
+      { id: 4,  label: 'VTC Updates', type: 'number' },
+      { id: 5,  label: 'Special Classes (Nos.)', type: 'number' },
+      { id: 6,  label: 'Unsafe Acts/Unsafe Condition (Nos./Nos.)', type: 'pair', placeholders: ['UA', 'UC'] },
+      { id: 7,  label: 'Hazard Notifications (Nos.)', type: 'number' },
+      { id: 8,  label: 'Alcohol Tests (Nos./Nos.)', type: 'number' },
+      { id: 9,  label: 'Security Incidents (Nos.)', type: 'number' },
+      { id: 10, label: 'Law & Order Issues (Nos.)', type: 'number' },
+      { id: 11, label: 'CCTV Surveillance (No. in working condition/Nos. Installed)', type: 'flex', placeholder: 'e.g. 30 or 30/30', isLatest: true },
+      { id: 12, label: 'Fire Incidents (Nos.)', type: 'number' },
+      { id: 13, label: 'Near Miss/First Aid Injuries/Serious Bodily Injury/Reportable Injury/Fatal Injuries (NM/FA/SB/RP/FI)', type: 'flex', placeholder: 'e.g. 0 or 0/0/0/0/0' }
+    ];
+
+    // Pre-loaded sample record for 2026-11-30 when running in offline/local demo mode with empty storage
+    const SAMPLE_RECORD = {
+      date: '2026-11-30',
+      project: PROJECT_NAME,
+      updatedAt: '2026-11-30T17:30:00+05:30',
+      rows: [
+        { id: 1,  mine: '4/3', outside: '0/1', total: '4/4', remarks: '' },
+        { id: 2,  mine: '0',   outside: '0',   total: '0',   remarks: '' },
+        { id: 3,  mine: '0',   outside: '0',   total: '0',   remarks: '' },
+        { id: 4,  mine: '0',   outside: '0',   total: '0',   remarks: '' },
+        { id: 5,  mine: '0',   outside: '0',   total: '0',   remarks: '' },
+        { id: 6,  mine: '0/4', outside: '1/1', total: '1/5', remarks: '' },
+        { id: 7,  mine: '0',   outside: '0',   total: '0',   remarks: '' },
+        { id: 8,  mine: '76',  outside: '18',  total: '94',  remarks: '' },
+        { id: 9,  mine: '0',   outside: '0',   total: '0',   remarks: '' },
+        { id: 10, mine: '0',   outside: '0',   total: '0',   remarks: '' },
+        { id: 11, mine: '30',  outside: '0',   total: '30',  remarks: '' },
+        { id: 12, mine: '0',   outside: '0',   total: '0',   remarks: '' },
+        { id: 13, mine: '0',   outside: '0',   total: '0',   remarks: '' }
+      ]
+    };
+
+    // Global State
+    let recordsStore = {}; // Strictly keyed by YYYY-MM-DD
+    let pendingSyncQueue = {}; // Keyed by YYYY-MM-DD -> { type: 'upsert' | 'delete', date, record?, queuedAt }
+    let activeTab = 'entry';
+    let pendingDeleteDate = null;
+    let isSyncing = false;
+    let isSaving = false;
+    let lastSyncState = { status: 'local', message: 'Local Mode', spreadsheetUrl: '', spreadsheetName: '', lastSyncedAt: '' };
+
+    // =========================================================================
+    // 2. UTILITY FUNCTIONS
+    // =========================================================================
+
+    function safeCreateIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatDateDDMMYYYY(isoDate) {
+      if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '--.--.----';
+      const [y, m, d] = isoDate.split('-');
+      return `${d}.${m}.${y}`;
+    }
+
+    function formatDateSlash(isoDate) {
+      if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
+      const [y, m, d] = isoDate.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function parseUpdatedAtDate(val) {
+      const s = String(val || '').trim();
+      if (!s) return null;
+      const dmyMatch = s.match(/^(\d{2})[\/.](\d{2})[\/.](\d{4}),?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(AM|PM))?$/i);
+      if (dmyMatch) {
+        const [, dd, mm, yyyy, rawH, min, rawSec, rawAmPm] = dmyMatch;
+        let hh = parseInt(rawH, 10);
+        const sec = rawSec || '00';
+        const ampm = rawAmPm ? rawAmPm.toUpperCase() : '';
+        if (ampm === 'PM' && hh < 12) hh += 12;
+        if (ampm === 'AM' && hh === 12) hh = 0;
+        const parsed = new Date(`${yyyy}-${mm}-${dd}T${String(hh).padStart(2, '0')}:${min}:${sec}+05:30`);
+        return Number.isNaN(parsed.getTime()) ? null : parsed;
+      }
+      const d = new Date(s);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+
+    function formatDateTimeIST(val) {
+      const d = parseUpdatedAtDate(val);
+      if (!d) return '';
+      return d.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      }).replace(/\bam\b/gi, 'AM').replace(/\bpm\b/gi, 'PM');
+    }
+
+    function formatTimeIST(val) {
+      const d = parseUpdatedAtDate(val);
+      if (!d) return '';
+      return d.toLocaleTimeString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      }).replace(/\bam\b/gi, 'AM').replace(/\bpm\b/gi, 'PM');
+    }
+
+    function parseSlashDateToISO(str) {
+      const match = String(str || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (!match) return null;
+      const dd = Number(match[1]);
+      const mm = Number(match[2]);
+      const yyyy = Number(match[3]);
+      if (mm < 1 || mm > 12 || dd < 1 || dd > 31 || yyyy < 1900 || yyyy > 2100) return null;
+      const testDate = new Date(yyyy, mm - 1, dd);
+      if (testDate.getFullYear() !== yyyy || testDate.getMonth() !== mm - 1 || testDate.getDate() !== dd) {
+        return null;
+      }
+      return `${String(yyyy).padStart(4, '0')}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+    }
+
+    function syncDateDisplayFromISO(isoDate) {
+      const hiddenInput = document.getElementById('reportDateInput');
+      const displayInput = document.getElementById('reportDateDisplay');
+      if (hiddenInput) hiddenInput.value = isoDate || '';
+      if (displayInput) displayInput.value = formatDateSlash(isoDate);
+    }
+
+    function formatMonthYear(ym) {
+      if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym || '';
+      const [y, m] = ym.split('-');
+      const dateObj = new Date(Number(y), Number(m) - 1, 1);
+      return dateObj.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    }
+
+    function getDaysInMonth(ym) {
+      if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return 30;
+      const [y, m] = ym.split('-');
+      return new Date(Number(y), Number(m), 0).getDate();
+    }
+
+    function getPdfFilename(isoDate) {
+      return `Daily Safety Data ${PROJECT_NAME} - ${formatDateDDMMYYYY(isoDate)}.pdf`;
+    }
+
+    function parseNum(val) {
+      const n = parseInt(String(val ?? '').trim(), 10);
+      return Number.isNaN(n) ? 0 : Math.max(0, n);
+    }
+
+    function sumSlashValues(valA, valB) {
+      const strA = String(valA ?? '0').trim() || '0';
+      const strB = String(valB ?? '0').trim() || '0';
+      const partsA = strA.split('/').map(p => parseNum(p));
+      const partsB = strB.split('/').map(p => parseNum(p));
+      const maxLen = Math.max(partsA.length, partsB.length);
+      const summed = [];
+      for (let i = 0; i < maxLen; i++) {
+        summed.push((partsA[i] || 0) + (partsB[i] || 0));
+      }
+      return summed.join('/');
+    }
+
+    function sumSlashArray(values, minSegments = 1) {
+      if (!values || values.length === 0) {
+        return Array(minSegments).fill(0).join('/');
+      }
+      let maxLen = minSegments;
+      const parsed = values.map(v => {
+        const parts = String(v ?? '0').trim().split('/').map(p => parseNum(p));
+        if (parts.length > maxLen) maxLen = parts.length;
+        return parts;
+      });
+      const totals = Array(maxLen).fill(0);
+      parsed.forEach(parts => {
+        for (let i = 0; i < maxLen; i++) {
+          totals[i] += (parts[i] || 0);
+        }
+      });
+      return totals.join('/');
+    }
+
+    function sumAllSegments(val) {
+      return String(val ?? '0').trim().split('/').reduce((acc, p) => acc + parseNum(p), 0);
+    }
+
+    // =========================================================================
+    // 3. TOAST NOTIFICATIONS & THEME
+    // =========================================================================
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const styles = {
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        error: 'bg-red-600 text-white border-red-500',
+        warning: 'bg-amber-600 text-white border-amber-500',
+        info: 'bg-slate-800 text-white border-slate-700'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300 ${styles[type] || styles.info}`;
+      toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3800);
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem(THEME_KEY);
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = saved ? saved === 'dark' : prefersDark;
+      applyTheme(isDark);
+    }
+
+    function applyTheme(isDark) {
+      const html = document.documentElement;
+      const sun = document.getElementById('themeIconSun');
+      const moon = document.getElementById('themeIconMoon');
+      if (isDark) {
+        html.classList.add('dark');
+        html.classList.remove('light');
+        if (sun) sun.classList.remove('hidden');
+        if (moon) moon.classList.add('hidden');
+      } else {
+        html.classList.remove('dark');
+        html.classList.add('light');
+        if (sun) sun.classList.add('hidden');
+        if (moon) moon.classList.remove('hidden');
+      }
+      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      if (activeTab === 'dashboard') {
+        renderDashboard();
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.contains('dark');
+      applyTheme(!isDark);
+    }
+
+    // =========================================================================
+    // 4. GOOGLE SHEET API CLIENT & LOCAL CACHE
+    // =========================================================================
+
+    function getSheetSettings() {
+      return {
+        url: String(SITE_CONFIG.APPS_SCRIPT_URL || '').trim(),
+        token: String(SITE_CONFIG.API_TOKEN || '').trim()
+      };
+    }
+
+    function isCloudConfigured() {
+      return Boolean(getSheetSettings().url);
+    }
+
+    function loadPendingQueue() {
+      try {
+        const raw = localStorage.getItem(PENDING_SYNC_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            pendingSyncQueue = parsed;
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Error loading pending queue:', e);
+      }
+      pendingSyncQueue = {};
+    }
+
+    function savePendingQueue() {
+      try {
+        localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(pendingSyncQueue));
+      } catch (e) {
+        console.error('Error saving pending queue:', e);
+      }
+    }
+
+    function getPendingCount() {
+      return Object.keys(pendingSyncQueue).length;
+    }
+
+    async function sheetApiGet(action, customSettings = null) {
+      const { url, token } = customSettings || getSheetSettings();
+      if (!url) throw new Error('Google Apps Script URL is not configured.');
+
+      const sep = url.includes('?') ? '&' : '?';
+      const qs = new URLSearchParams({ action: action, _ts: String(Date.now()) });
+      if (token) qs.set('token', token);
+
+      const response = await fetch(`${url}${sep}${qs.toString()}`, {
+        method: 'GET',
+        redirect: 'follow'
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status} from Google Apps Script.`);
+      }
+
+      const text = await response.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (err) {
+        throw new Error('Google Apps Script returned non-JSON. Ensure deployment access is set to "Anyone" and the URL ends with /exec.');
+      }
+
+      if (!data || data.ok !== true) {
+        throw new Error((data && data.error) || 'Unknown Google Sheet error.');
+      }
+      return data;
+    }
+
+    async function sheetApiPost(payload, customSettings = null) {
+      const { url, token } = customSettings || getSheetSettings();
+      if (!url) throw new Error('Google Apps Script URL is not configured.');
+
+      const bodyObj = Object.assign({}, payload);
+      if (token) bodyObj.token = token;
+
+      // Use text/plain;charset=utf-8 to avoid CORS preflight (OPTIONS) which Apps Script does not support
+      const response = await fetch(url, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify(bodyObj)
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status} from Google Apps Script.`);
+      }
+
+      const text = await response.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (err) {
+        throw new Error('Google Apps Script returned non-JSON. Ensure deployment access is set to "Anyone" and the URL ends with /exec.');
+      }
+
+      if (!data || data.ok !== true) {
+        throw new Error((data && data.error) || 'Unknown Google Sheet error.');
+      }
+      return data;
+    }
+
+    function updateCloudUI() {
+      const syncBtn = document.getElementById('syncNowBtn');
+      const syncIcon = document.getElementById('syncNowIcon');
+      const configured = isCloudConfigured();
+
+      if (syncBtn) {
+        syncBtn.classList.toggle('hidden', !configured);
+      }
+      if (syncIcon) {
+        syncIcon.classList.toggle('animate-spin', isSyncing);
+      }
+    }
+
+    async function flushPendingSyncQueue() {
+      const keys = Object.keys(pendingSyncQueue);
+      if (keys.length === 0 || !isCloudConfigured()) return { flushed: 0, failed: 0 };
+
+      const upserts = [];
+      const deletes = [];
+      keys.forEach(date => {
+        const item = pendingSyncQueue[date];
+        if (!item) return;
+        if (item.type === 'delete') deletes.push(date);
+        else if (item.type === 'upsert' && item.record) upserts.push(item.record);
+      });
+
+      let flushed = 0;
+      let failed = 0;
+
+      if (upserts.length > 0) {
+        try {
+          await sheetApiPost({ action: 'bulkUpsert', records: upserts });
+          upserts.forEach(rec => {
+            delete pendingSyncQueue[rec.date];
+            flushed++;
+          });
+        } catch (err) {
+          failed += upserts.length;
+        }
+      }
+
+      for (const d of deletes) {
+        try {
+          await sheetApiPost({ action: 'delete', date: d });
+          delete pendingSyncQueue[d];
+          flushed++;
+        } catch (err) {
+          failed++;
+        }
+      }
+
+      savePendingQueue();
+      return { flushed, failed };
+    }
+
+    async function syncWithGoogleSheets({ showFeedback = false } = {}) {
+      if (!isCloudConfigured()) {
+        lastSyncState = { status: 'local', message: 'Local Mode', spreadsheetUrl: '', spreadsheetName: '', lastSyncedAt: '' };
+        updateCloudUI();
+        return false;
+      }
+
+      if (isSyncing) return false;
+      isSyncing = true;
+      updateCloudUI();
+
+      try {
+        // 1. Flush any offline pending edits first
+        const queueRes = await flushPendingSyncQueue();
+
+        // 2. Pull authoritative records from Google Sheet
+        const data = await sheetApiGet('getAll');
+        recordsStore = (data && data.records && typeof data.records === 'object') ? data.records : {};
+        saveRecordsToStorage();
+
+        lastSyncState = {
+          status: 'synced',
+          message: 'Connected',
+          spreadsheetUrl: data.spreadsheetUrl || '',
+          spreadsheetName: data.spreadsheetName || '',
+          lastSyncedAt: new Date().toISOString()
+        };
+
+        refreshCurrentView();
+
+        if (showFeedback) {
+          const count = Object.keys(recordsStore).length;
+          const extra = queueRes.flushed > 0 ? ` Pushed ${queueRes.flushed} queued change(s).` : '';
+          showToast(`Synced ${count} PBNW record(s) with Google Sheet.${extra}`, 'success');
+        }
+        return true;
+      } catch (err) {
+        console.error('Google Sheet sync error:', err);
+        lastSyncState = {
+          status: 'error',
+          message: err.message || 'Failed to sync with Google Sheet.',
+          spreadsheetUrl: lastSyncState.spreadsheetUrl,
+          spreadsheetName: lastSyncState.spreadsheetName,
+          lastSyncedAt: lastSyncState.lastSyncedAt
+        };
+        if (showFeedback) {
+          showToast(`Google Sheet sync failed: ${err.message}`, 'error');
+        }
+        return false;
+      } finally {
+        isSyncing = false;
+        updateCloudUI();
+      }
+    }
+
+    // =========================================================================
+    // 5. LOCAL CACHE STORAGE (STRICTLY ONE RECORD PER DATE)
+    // =========================================================================
+
+    function loadRecordsFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            recordsStore = parsed;
+            updateArchiveBadge();
+            return;
+          }
+        }
+      } catch (err) {
+        console.error('Error reading localStorage:', err);
+      }
+
+      // First visit without Google Sheet configured: pre-load sample record for 2026-11-30
+      if (!isCloudConfigured()) {
+        recordsStore = {
+          [SAMPLE_RECORD.date]: JSON.parse(JSON.stringify(SAMPLE_RECORD))
+        };
+        saveRecordsToStorage();
+      } else {
+        recordsStore = {};
+        updateArchiveBadge();
+      }
+    }
+
+    function saveRecordsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(recordsStore));
+      } catch (err) {
+        console.error('Error saving to localStorage:', err);
+        showToast('Could not save data to browser storage.', 'error');
+      }
+      updateArchiveBadge();
+    }
+
+    function updateArchiveBadge() {
+      const badge = document.getElementById('archiveCountBadge');
+      if (badge) {
+        badge.textContent = String(Object.keys(recordsStore).length);
+      }
+    }
+
+    function refreshCurrentView() {
+      updateArchiveBadge();
+      if (activeTab === 'archive') {
+        populateArchiveMonthFilter();
+        renderArchive();
+      } else if (activeTab === 'dashboard') {
+        populateDashboardMonthFilter();
+        renderDashboard();
+      } else {
+        checkOverwriteBanner();
+      }
+      safeCreateIcons();
+    }
+
+    // =========================================================================
+    // 6. NAVIGATION TABS
+    // =========================================================================
+
+    function switchTab(tabName) {
+      activeTab = tabName;
+      const tabs = ['entry', 'archive', 'dashboard'];
+
+      tabs.forEach(t => {
+        const panel = document.getElementById(`tabPanel-${t}`);
+        const btn = document.getElementById(`tabBtn-${t}`);
+        const isActive = t === tabName;
+
+        if (panel) {
+          panel.classList.toggle('hidden', !isActive);
+        }
+        if (btn) {
+          if (isActive) {
+            btn.classList.add('border-blue-600', 'text-blue-600', 'dark:text-blue-400', 'dark:border-blue-400');
+            btn.classList.remove('border-transparent', 'text-slate-500', 'dark:text-slate-400', 'hover:text-slate-800', 'dark:hover:text-slate-200');
+          } else {
+            btn.classList.remove('border-blue-600', 'text-blue-600', 'dark:text-blue-400', 'dark:border-blue-400');
+            btn.classList.add('border-transparent', 'text-slate-500', 'dark:text-slate-400', 'hover:text-slate-800', 'dark:hover:text-slate-200');
+          }
+        }
+      });
+
+      refreshCurrentView();
+    }
+
+    // =========================================================================
+    // 7. TAB 1: DATA ENTRY FORM (MINE AREA LEFT, OUTSIDE MINE AREA RIGHT)
+    // =========================================================================
+
+    function buildEntryTable() {
+      const tbody = document.getElementById('entryTableBody');
+      if (!tbody) return;
+
+      tbody.innerHTML = PARAMETERS.map(param => {
+        const mineCell = buildInputCell(param, 'mine');
+        const outsideCell = buildInputCell(param, 'outside');
+
+        return `
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+            <td class="py-3 px-3 text-center font-bold text-slate-500 dark:text-slate-400 border-r border-slate-200 dark:border-slate-800">
+              ${param.id}
+            </td>
+            <td class="py-3 px-4 font-medium text-slate-800 dark:text-slate-200 border-r border-slate-200 dark:border-slate-800">
+              ${escapeHTML(param.label)}
+            </td>
+            <td class="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800">
+              ${mineCell}
+            </td>
+            <td class="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800">
+              ${outsideCell}
+            </td>
+            <td class="py-2.5 px-3 text-center border-r border-slate-200 dark:border-slate-800">
+              <span id="total-${param.id}" class="inline-block min-w-[3.5rem] px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold text-sm">
+                ${param.type === 'pair' ? '0/0' : '0'}
+              </span>
+            </td>
+            <td class="py-2.5 px-3">
+              <input type="text" id="remarks-${param.id}" placeholder="Optional remarks..."
+                class="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition" />
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function buildInputCell(param, area) {
+      if (param.type === 'pair') {
+        const [p1, p2] = param.placeholders || ['A', 'B'];
+        return `
+          <div class="flex items-center justify-center gap-1.5">
+            <input type="number" min="0" id="${area}-${param.id}-a" value="0" placeholder="${p1}"
+              oninput="recalcRowTotal(${param.id})"
+              class="w-14 px-2 py-1.5 text-center rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none transition" />
+            <span class="font-bold text-slate-400">/</span>
+            <input type="number" min="0" id="${area}-${param.id}-b" value="0" placeholder="${p2}"
+              oninput="recalcRowTotal(${param.id})"
+              class="w-14 px-2 py-1.5 text-center rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none transition" />
+          </div>
+        `;
+      }
+
+      if (param.type === 'flex') {
+        return `
+          <input type="text" id="${area}-${param.id}" value="0" placeholder="${param.placeholder || '0'}"
+            oninput="recalcRowTotal(${param.id})"
+            class="w-full px-2.5 py-1.5 text-center rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none transition" />
+        `;
+      }
+
+      return `
+        <input type="number" min="0" id="${area}-${param.id}" value="0"
+          oninput="recalcRowTotal(${param.id})"
+          class="w-full px-2.5 py-1.5 text-center rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm font-semibold focus:ring-2 focus:ring-blue-500 outline-none transition" />
+      `;
+    }
+
+    function getAreaValue(param, area) {
+      if (param.type === 'pair') {
+        const a = parseNum(document.getElementById(`${area}-${param.id}-a`)?.value);
+        const b = parseNum(document.getElementById(`${area}-${param.id}-b`)?.value);
+        return `${a}/${b}`;
+      }
+      if (param.type === 'flex') {
+        const raw = (document.getElementById(`${area}-${param.id}`)?.value || '').trim();
+        return raw === '' ? '0' : raw;
+      }
+      return String(parseNum(document.getElementById(`${area}-${param.id}`)?.value));
+    }
+
+    function setAreaValue(param, area, val) {
+      if (param.type === 'pair') {
+        const parts = String(val ?? '0/0').split('/');
+        const elA = document.getElementById(`${area}-${param.id}-a`);
+        const elB = document.getElementById(`${area}-${param.id}-b`);
+        if (elA) elA.value = parseNum(parts[0]);
+        if (elB) elB.value = parseNum(parts[1]);
+        return;
+      }
+      const el = document.getElementById(`${area}-${param.id}`);
+      if (el) el.value = String(val ?? '0');
+    }
+
+    function recalcRowTotal(paramId) {
+      const param = PARAMETERS.find(p => p.id === paramId);
+      if (!param) return;
+      const mineVal = getAreaValue(param, 'mine');
+      const outsideVal = getAreaValue(param, 'outside');
+      const total = sumSlashValues(mineVal, outsideVal);
+      const totalEl = document.getElementById(`total-${paramId}`);
+      if (totalEl) totalEl.textContent = total;
+    }
+
+    function collectFormData() {
+      const date = document.getElementById('reportDateInput').value || getTodayISO();
+      const rows = PARAMETERS.map(param => {
+        const mine = getAreaValue(param, 'mine');
+        const outside = getAreaValue(param, 'outside');
+        const total = sumSlashValues(mine, outside);
+        const remarks = (document.getElementById(`remarks-${param.id}`)?.value || '').trim();
+        return { id: param.id, mine, outside, total, remarks };
+      });
+      return {
+        date,
+        project: PROJECT_NAME,
+        updatedAt: new Date().toISOString(),
+        rows
+      };
+    }
+
+    function populateFormWithRecord(record) {
+      if (!record) return;
+      syncDateDisplayFromISO(record.date);
+
+      PARAMETERS.forEach(param => {
+        const row = (record.rows || []).find(r => r.id === param.id) || { mine: param.type === 'pair' ? '0/0' : '0', outside: param.type === 'pair' ? '0/0' : '0', remarks: '' };
+        setAreaValue(param, 'mine', row.mine);
+        setAreaValue(param, 'outside', row.outside);
+        const remEl = document.getElementById(`remarks-${param.id}`);
+        if (remEl) remEl.value = row.remarks || '';
+        recalcRowTotal(param.id);
+      });
+
+      updateFilenamePreview();
+      checkOverwriteBanner();
+    }
+
+    function clearEntryForm() {
+      PARAMETERS.forEach(param => {
+        setAreaValue(param, 'mine', param.type === 'pair' ? '0/0' : '0');
+        setAreaValue(param, 'outside', param.type === 'pair' ? '0/0' : '0');
+        const remEl = document.getElementById(`remarks-${param.id}`);
+        if (remEl) remEl.value = '';
+        recalcRowTotal(param.id);
+      });
+      showToast('Form cleared to default values.', 'info');
+    }
+
+    function updateFilenamePreview() {
+      const date = document.getElementById('reportDateInput')?.value || getTodayISO();
+      const previewEl = document.getElementById('pdfFilenamePreview');
+      if (previewEl) previewEl.textContent = getPdfFilename(date);
+    }
+
+    function handleDateChange() {
+      const iso = document.getElementById('reportDateInput')?.value;
+      if (iso) {
+        const displayInput = document.getElementById('reportDateDisplay');
+        if (displayInput) displayInput.value = formatDateSlash(iso);
+      }
+      updateFilenamePreview();
+      checkOverwriteBanner();
+    }
+
+    function handleDateTextInput(el) {
+      const digits = el.value.replace(/\D/g, '').slice(0, 8);
+      let formatted = digits;
+      if (digits.length > 4) {
+        formatted = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+      } else if (digits.length > 2) {
+        formatted = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+      }
+      el.value = formatted;
+
+      if (formatted.length === 10) {
+        const iso = parseSlashDateToISO(formatted);
+        if (iso) {
+          const hiddenInput = document.getElementById('reportDateInput');
+          if (hiddenInput) hiddenInput.value = iso;
+          updateFilenamePreview();
+          checkOverwriteBanner();
+        }
+      }
+    }
+
+    function handleDateTextBlur(el) {
+      const iso = parseSlashDateToISO(el.value);
+      if (iso) {
+        syncDateDisplayFromISO(iso);
+        updateFilenamePreview();
+        checkOverwriteBanner();
+      } else {
+        const currentIso = document.getElementById('reportDateInput')?.value || getTodayISO();
+        syncDateDisplayFromISO(currentIso);
+        showToast('Please enter a valid date in DD/MM/YYYY format.', 'warning');
+      }
+    }
+
+    function checkOverwriteBanner() {
+      const date = document.getElementById('reportDateInput')?.value;
+      const banner = document.getElementById('overwriteBanner');
+      const bannerText = document.getElementById('overwriteBannerText');
+      if (!banner || !bannerText) return;
+
+      if (date && recordsStore[date]) {
+        bannerText.textContent = `A report for ${formatDateSlash(date)} already exists. Saving will overwrite it.`;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function loadExistingDateData() {
+      const date = document.getElementById('reportDateInput')?.value;
+      if (date && recordsStore[date]) {
+        populateFormWithRecord(recordsStore[date]);
+        showToast(`Loaded existing PBNW report for ${formatDateSlash(date)}.`, 'success');
+      }
+    }
+
+    // =========================================================================
+    // 8. EXACT A4 PDF GENERATION & CRISP PREVIEW MODAL
+    // =========================================================================
+
+    function generateDailyPDF(record) {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('PDF library (jsPDF) failed to load. Please check your internet connection.', 'error');
+        return null;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+
+      if (typeof doc.autoTable !== 'function') {
+        showToast('PDF table plugin (AutoTable) failed to load. Please check your internet connection.', 'error');
+        return null;
+      }
+
+      // Centered Official Header
+      doc.setTextColor(0, 0, 0);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13.5);
+      doc.text('Internal Safety Organisation (ISO), NML HQ', pageWidth / 2, 18, { align: 'center' });
+
+      doc.setFontSize(12);
+      doc.text('Daily Safety Data Collection from CMPs', pageWidth / 2, 24.5, { align: 'center' });
+
+      // Metadata Table (Project: PBNW | Date: DD.MM.YYYY)
+      doc.autoTable({
+        startY: 30,
+        margin: { left: 14, right: 14 },
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 9.5,
+          textColor: [0, 0, 0],
+          lineColor: [0, 0, 0],
+          lineWidth: 0.25,
+          cellPadding: 2.5,
+          valign: 'middle'
+        },
+        body: [
+          [
+            { content: 'Name of Coal Mining Project:', styles: { fontStyle: 'bold', halign: 'left', fillColor: [254, 215, 170] } },
+            { content: PROJECT_NAME, styles: { fontStyle: 'bold', halign: 'center', fillColor: [255, 237, 213] } },
+            { content: 'Date:', styles: { fontStyle: 'bold', halign: 'left', fillColor: [254, 215, 170] } },
+            { content: formatDateDDMMYYYY(record.date), styles: { fontStyle: 'bold', halign: 'center', fillColor: [255, 237, 213] } }
+          ]
+        ],
+        columnStyles: {
+          0: { cellWidth: 56 },
+          1: { cellWidth: 56 },
+          2: { cellWidth: 24 },
+          3: { cellWidth: 46 }
+        }
+      });
+
+      // Main 13-Row Data Table (Mine Area LEFT, Outside Mine Area RIGHT)
+      const bodyRows = PARAMETERS.map(param => {
+        const r = (record.rows || []).find(item => item.id === param.id) || { mine: '0', outside: '0', total: '0', remarks: '' };
+        return [
+          String(param.id),
+          param.label,
+          String(r.mine ?? '0'),
+          String(r.outside ?? '0'),
+          String(r.total ?? sumSlashValues(r.mine, r.outside)),
+          String(r.remarks || '')
+        ];
+      });
+
+      doc.autoTable({
+        startY: doc.lastAutoTable.finalY,
+        margin: { left: 14, right: 14 },
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 9,
+          textColor: [0, 0, 0],
+          lineColor: [0, 0, 0],
+          lineWidth: 0.25,
+          cellPadding: 2.4,
+          valign: 'middle'
+        },
+        headStyles: {
+          fillColor: [254, 215, 170],
+          textColor: [0, 0, 0],
+          fontStyle: 'bold',
+          halign: 'center',
+          valign: 'middle'
+        },
+        head: [
+          [
+            { content: 'Sl. No.', rowSpan: 2 },
+            { content: 'Key Safety Parameter', rowSpan: 2 },
+            { content: 'Value', colSpan: 2 },
+            { content: 'Total', rowSpan: 2 },
+            { content: 'Remarks', rowSpan: 2 }
+          ],
+          [
+            { content: 'Mine Area' },
+            { content: 'Outside Mine Area' }
+          ]
+        ],
+        body: bodyRows,
+        columnStyles: {
+          0: { cellWidth: 13, halign: 'center' },
+          1: { cellWidth: 69, halign: 'left' },
+          2: { cellWidth: 24, halign: 'center' },
+          3: { cellWidth: 24, halign: 'center' },
+          4: { cellWidth: 20, halign: 'center', fontStyle: 'bold' },
+          5: { cellWidth: 32, halign: 'left' }
+        }
+      });
+
+      return doc;
+    }
+
+    function openPdfModal(record) {
+      const filename = getPdfFilename(record.date);
+      document.getElementById('pdfModalTitle').textContent = filename;
+
+      const rowsHtml = PARAMETERS.map(param => {
+        const row = (record.rows || []).find(r => r.id === param.id) || { mine: '0', outside: '0', total: '0', remarks: '' };
+        return `
+          <tr>
+            <td class="border border-black px-2 py-1.5 text-center">${param.id}</td>
+            <td class="border border-black px-2.5 py-1.5 text-left">${escapeHTML(param.label)}</td>
+            <td class="border border-black px-2 py-1.5 text-center">${escapeHTML(row.mine ?? '0')}</td>
+            <td class="border border-black px-2 py-1.5 text-center">${escapeHTML(row.outside ?? '0')}</td>
+            <td class="border border-black px-2 py-1.5 text-center font-bold">${escapeHTML(row.total ?? sumSlashValues(row.mine, row.outside))}</td>
+            <td class="border border-black px-2 py-1.5 text-left">${escapeHTML(row.remarks || '')}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('pdfPreviewPaper').innerHTML = `
+        <div class="text-center mb-4">
+          <div class="text-base sm:text-lg font-bold tracking-tight">Internal Safety Organisation (ISO), NML HQ</div>
+          <div class="text-sm sm:text-base font-bold mt-0.5">Daily Safety Data Collection from CMPs</div>
+        </div>
+        <table class="w-full border-collapse text-xs sm:text-[13px]">
+          <tbody>
+            <tr>
+              <td class="border border-black bg-orange-200 font-bold px-2.5 py-2 w-[31%]">Name of Coal Mining Project:</td>
+              <td class="border border-black bg-orange-100 font-bold text-center px-2.5 py-2 w-[31%]">${PROJECT_NAME}</td>
+              <td class="border border-black bg-orange-200 font-bold px-2.5 py-2 w-[13%]">Date:</td>
+              <td class="border border-black bg-orange-100 font-bold text-center px-2.5 py-2 w-[25%]">${formatDateDDMMYYYY(record.date)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <table class="w-full border-collapse text-xs sm:text-[13px] -mt-[1px]">
+          <thead>
+            <tr class="bg-orange-200 font-bold">
+              <th rowspan="2" class="border border-black px-2 py-2 text-center w-[7%]">Sl. No.</th>
+              <th rowspan="2" class="border border-black px-2.5 py-2 text-left w-[38%]">Key Safety Parameter</th>
+              <th colspan="2" class="border border-black px-2 py-1.5 text-center w-[26%]">Value</th>
+              <th rowspan="2" class="border border-black px-2 py-2 text-center w-[11%]">Total</th>
+              <th rowspan="2" class="border border-black px-2 py-2 text-center w-[18%]">Remarks</th>
+            </tr>
+            <tr class="bg-orange-200 font-bold">
+              <th class="border border-black px-2 py-1.5 text-center">Mine Area</th>
+              <th class="border border-black px-2 py-1.5 text-center">Outside Mine Area</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      `;
+
+      const dlBtn = document.getElementById('pdfModalDownloadBtn');
+      dlBtn.onclick = () => {
+        const doc = generateDailyPDF(record);
+        if (doc) {
+          doc.save(filename);
+          showToast(`Downloaded "${filename}"`, 'success');
+        }
+      };
+
+      const modal = document.getElementById('pdfPreviewModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      safeCreateIcons();
+    }
+
+    function closePdfModal() {
+      const modal = document.getElementById('pdfPreviewModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function previewCurrentPDF() {
+      const record = collectFormData();
+      openPdfModal(record);
+    }
+
+    function setSaveButtonsBusy(busy) {
+      isSaving = busy;
+      const saveOnlyBtn = document.getElementById('saveOnlyBtn');
+      const saveExportBtn = document.getElementById('saveAndExportBtn');
+      if (saveOnlyBtn) saveOnlyBtn.disabled = busy;
+      if (saveExportBtn) saveExportBtn.disabled = busy;
+    }
+
+    async function persistRecord(record) {
+      const isOverwrite = Boolean(recordsStore[record.date]);
+      recordsStore[record.date] = record;
+      saveRecordsToStorage();
+      checkOverwriteBanner();
+
+      if (!isCloudConfigured()) {
+        return { isOverwrite, cloudSaved: false, queued: false };
+      }
+
+      try {
+        await sheetApiPost({ action: 'upsert', record });
+        if (pendingSyncQueue[record.date]) {
+          delete pendingSyncQueue[record.date];
+          savePendingQueue();
+        }
+        lastSyncState = {
+          ...lastSyncState,
+          status: 'synced',
+          message: 'Connected',
+          lastSyncedAt: new Date().toISOString()
+        };
+        updateCloudUI();
+        return { isOverwrite, cloudSaved: true, queued: false };
+      } catch (err) {
+        console.error('Failed to save to Google Sheet:', err);
+        pendingSyncQueue[record.date] = {
+          type: 'upsert',
+          date: record.date,
+          record,
+          queuedAt: new Date().toISOString()
+        };
+        savePendingQueue();
+        lastSyncState = { ...lastSyncState, status: 'error', message: err.message };
+        updateCloudUI();
+        return { isOverwrite, cloudSaved: false, queued: true, error: err.message };
+      }
+    }
+
+    async function saveRecordOnly() {
+      if (isSaving) return;
+      const record = collectFormData();
+      if (!record.date) {
+        showToast('Please select a valid report date.', 'error');
+        return;
+      }
+
+      setSaveButtonsBusy(true);
+      try {
+        const res = await persistRecord(record);
+        const dateText = formatDateSlash(record.date);
+        if (res.cloudSaved) {
+          showToast(
+            res.isOverwrite
+              ? `Updated PBNW report for ${dateText} in Google Sheet.`
+              : `Saved PBNW report for ${dateText} to Google Sheet.`,
+            'success'
+          );
+        } else if (res.queued) {
+          showToast(`Saved ${dateText} locally & queued for Google Sheet sync (${res.error}).`, 'warning');
+        } else {
+          showToast(
+            res.isOverwrite
+              ? `Updated PBNW report for ${dateText} locally.`
+              : `Saved PBNW report for ${dateText} locally.`,
+            'success'
+          );
+        }
+      } finally {
+        setSaveButtonsBusy(false);
+      }
+    }
+
+    async function saveAndExportPDF() {
+      if (isSaving) return;
+      const record = collectFormData();
+      if (!record.date) {
+        showToast('Please select a valid report date.', 'error');
+        return;
+      }
+
+      setSaveButtonsBusy(true);
+      try {
+        const res = await persistRecord(record);
+        const filename = getPdfFilename(record.date);
+        const doc = generateDailyPDF(record);
+        const dateText = formatDateSlash(record.date);
+
+        if (doc) {
+          doc.save(filename);
+          if (res.cloudSaved) {
+            showToast(`Saved ${dateText} to Google Sheet & exported PDF.`, 'success');
+          } else if (res.queued) {
+            showToast(`Exported PDF & saved ${dateText} locally (Sheet sync queued).`, 'warning');
+          } else {
+            showToast(
+              res.isOverwrite
+                ? `Overwrote ${dateText} locally and exported PDF.`
+                : `Saved ${dateText} locally and exported PDF.`,
+              'success'
+            );
+          }
+        } else {
+          showToast(`Saved record for ${dateText} (PDF library unavailable).`, 'warning');
+        }
+      } finally {
+        setSaveButtonsBusy(false);
+      }
+    }
+
+    // =========================================================================
+    // 9. TAB 2: EXPORTED PDFs ARCHIVE
+    // =========================================================================
+
+    function populateArchiveMonthFilter() {
+      const select = document.getElementById('archiveMonthFilter');
+      if (!select) return;
+      const currentVal = select.value || 'ALL';
+      const months = Array.from(new Set(Object.keys(recordsStore).map(d => d.slice(0, 7)))).sort().reverse();
+
+      select.innerHTML = `<option value="ALL">All Months</option>` +
+        months.map(ym => `<option value="${ym}">${formatMonthYear(ym)}</option>`).join('');
+
+      select.value = months.includes(currentVal) ? currentVal : 'ALL';
+    }
+
+    function renderArchive() {
+      const container = document.getElementById('archiveListContainer');
+      if (!container) return;
+
+      const search = (document.getElementById('archiveSearchInput')?.value || '').trim().toLowerCase();
+      const monthFilter = document.getElementById('archiveMonthFilter')?.value || 'ALL';
+
+      const sortedDates = Object.keys(recordsStore).sort().reverse();
+      const filtered = sortedDates.filter(dateKey => {
+        const rec = recordsStore[dateKey];
+        if (!rec) return false;
+        if (monthFilter !== 'ALL' && !dateKey.startsWith(monthFilter)) return false;
+        if (!search) return true;
+        const fname = getPdfFilename(rec.date).toLowerCase();
+        const remarksText = (rec.rows || []).map(r => r.remarks || '').join(' ').toLowerCase();
+        return fname.includes(search) || dateKey.includes(search) || formatDateDDMMYYYY(dateKey).includes(search) || formatDateSlash(dateKey).includes(search) || remarksText.includes(search);
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="p-10 text-center text-slate-500 dark:text-slate-400">
+            <p class="text-sm font-semibold">No PBNW PDF reports found.</p>
+            <p class="text-xs mt-1">Create and export a daily safety report in the Data Entry tab.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(dateKey => {
+        const rec = recordsStore[dateKey];
+        const filename = getPdfFilename(rec.date);
+        const alcoholRow = (rec.rows || []).find(r => r.id === 8);
+        const uaucRow = (rec.rows || []).find(r => r.id === 6);
+        const updatedStr = formatDateTimeIST(rec.updatedAt);
+        const isQueued = Boolean(pendingSyncQueue[dateKey]);
+
+        return `
+          <div class="px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+            <div class="flex items-start gap-3.5 min-w-0">
+              <div class="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 border border-red-100 dark:border-red-900/50 shrink-0">
+                <i data-lucide="file-text" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHTML(filename)}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">PBNW</span>
+                  ${isQueued ? '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">Pending Sync</span>' : ''}
+                </div>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  <span>Date: <strong class="text-slate-700 dark:text-slate-200">${formatDateSlash(rec.date)}</strong></span>
+                  <span>Alcohol Tests: <strong class="text-slate-700 dark:text-slate-200">${escapeHTML(alcoholRow?.total || '0')}</strong></span>
+                  <span>UA/UC: <strong class="text-slate-700 dark:text-slate-200">${escapeHTML(uaucRow?.total || '0/0')}</strong></span>
+                  ${updatedStr ? `<span>Saved: ${escapeHTML(updatedStr)}</span>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button type="button" onclick="previewArchivePDF('${dateKey}')"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">
+                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                <span>Preview</span>
+              </button>
+              <button type="button" onclick="downloadArchivePDF('${dateKey}')"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Download</span>
+              </button>
+              <button type="button" onclick="editArchiveRecord('${dateKey}')"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-100 dark:bg-amber-900/40 hover:bg-amber-200 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-200 text-xs font-semibold transition">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                <span>Edit</span>
+              </button>
+              <button type="button" onclick="openConfirmModal('${dateKey}')"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-600 dark:text-red-400 text-xs font-semibold transition">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>Delete</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      safeCreateIcons();
+    }
+
+    function previewArchivePDF(dateKey) {
+      const rec = recordsStore[dateKey];
+      if (!rec) return;
+      openPdfModal(rec);
+    }
+
+    function downloadArchivePDF(dateKey) {
+      const rec = recordsStore[dateKey];
+      if (!rec) return;
+      const doc = generateDailyPDF(rec);
+      if (doc) {
+        const fname = getPdfFilename(rec.date);
+        doc.save(fname);
+        showToast(`Downloaded "${fname}"`, 'success');
+      }
+    }
+
+    function editArchiveRecord(dateKey) {
+      const rec = recordsStore[dateKey];
+      if (!rec) return;
+      populateFormWithRecord(rec);
+      switchTab('entry');
+      showToast(`Loaded PBNW report for ${formatDateSlash(dateKey)} for editing.`, 'info');
+    }
+
+    function openConfirmModal(dateKey) {
+      pendingDeleteDate = dateKey;
+      const fname = getPdfFilename(dateKey);
+      document.getElementById('confirmModalTitle').textContent = 'Delete Daily PDF Record?';
+      document.getElementById('confirmModalMessage').textContent = isCloudConfigured()
+        ? `Are you sure you want to permanently delete "${fname}" from Google Sheets and local storage?`
+        : `Are you sure you want to permanently delete "${fname}"?`;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      pendingDeleteDate = null;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function confirmDeleteRecord() {
+      if (!pendingDeleteDate) return;
+      const deletedDate = pendingDeleteDate;
+      const btn = document.getElementById('confirmDeleteBtn');
+      if (btn) btn.disabled = true;
+
+      try {
+        delete recordsStore[deletedDate];
+        saveRecordsToStorage();
+
+        if (isCloudConfigured()) {
+          try {
+            await sheetApiPost({ action: 'delete', date: deletedDate });
+            if (pendingSyncQueue[deletedDate]) {
+              delete pendingSyncQueue[deletedDate];
+              savePendingQueue();
+            }
+            lastSyncState = { ...lastSyncState, status: 'synced', lastSyncedAt: new Date().toISOString() };
+            showToast(`Deleted PBNW report for ${formatDateSlash(deletedDate)} from Google Sheet.`, 'success');
+          } catch (err) {
+            pendingSyncQueue[deletedDate] = {
+              type: 'delete',
+              date: deletedDate,
+              queuedAt: new Date().toISOString()
+            };
+            savePendingQueue();
+            lastSyncState = { ...lastSyncState, status: 'error', message: err.message };
+            showToast(`Deleted locally; Google Sheet delete queued (${err.message}).`, 'warning');
+          }
+          updateCloudUI();
+        } else {
+          showToast(`Deleted PBNW report for ${formatDateSlash(deletedDate)}.`, 'success');
+        }
+
+        closeConfirmModal();
+        populateArchiveMonthFilter();
+        renderArchive();
+        checkOverwriteBanner();
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function exportBackupJSON() {
+      const dataStr = JSON.stringify(recordsStore, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `PBNW_Safety_Data_Backup_${getTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported PBNW JSON backup.', 'success');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            throw new Error('Invalid backup format');
+          }
+          const importedList = [];
+          Object.keys(parsed).forEach(key => {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(key) && parsed[key] && Array.isArray(parsed[key].rows)) {
+              const rec = { ...parsed[key], date: key, project: PROJECT_NAME };
+              recordsStore[key] = rec;
+              importedList.push(rec);
+            }
+          });
+          saveRecordsToStorage();
+
+          if (isCloudConfigured() && importedList.length > 0) {
+            try {
+              await sheetApiPost({ action: 'bulkUpsert', records: importedList });
+              importedList.forEach(r => delete pendingSyncQueue[r.date]);
+              savePendingQueue();
+              lastSyncState = { ...lastSyncState, status: 'synced', lastSyncedAt: new Date().toISOString() };
+              showToast(`Imported & synced ${importedList.length} PBNW record(s) to Google Sheet.`, 'success');
+            } catch (err) {
+              importedList.forEach(r => {
+                pendingSyncQueue[r.date] = { type: 'upsert', date: r.date, record: r, queuedAt: new Date().toISOString() };
+              });
+              savePendingQueue();
+              lastSyncState = { ...lastSyncState, status: 'error', message: err.message };
+              showToast(`Imported ${importedList.length} record(s) locally (Google Sheet sync queued).`, 'warning');
+            }
+            updateCloudUI();
+          } else {
+            showToast(`Imported ${importedList.length} PBNW daily record(s).`, 'success');
+          }
+
+          populateArchiveMonthFilter();
+          renderArchive();
+          checkOverwriteBanner();
+        } catch (err) {
+          showToast('Invalid JSON backup file.', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 10. TAB 3: MONTHLY STATISTICS DASHBOARD (PBNW)
+    // =========================================================================
+
+    function populateDashboardMonthFilter() {
+      const select = document.getElementById('dashMonthSelect');
+      if (!select) return;
+      const prevVal = select.value;
+
+      const dataMonths = Array.from(new Set(Object.keys(recordsStore).map(d => d.slice(0, 7)))).sort().reverse();
+      const allMonthsSet = new Set(dataMonths);
+      allMonthsSet.add(getTodayISO().slice(0, 7));
+      const sortedMonths = Array.from(allMonthsSet).sort().reverse();
+
+      select.innerHTML = sortedMonths.map(ym => `<option value="${ym}">${formatMonthYear(ym)}</option>`).join('');
+      const defaultMonth = dataMonths[0] || sortedMonths[0];
+      select.value = (prevVal && sortedMonths.includes(prevVal)) ? prevVal : defaultMonth;
+    }
+
+    function getFilteredMonthlyRecords() {
+      const ym = document.getElementById('dashMonthSelect')?.value || getTodayISO().slice(0, 7);
+      const dates = Object.keys(recordsStore).filter(d => d.startsWith(ym)).sort();
+      return { ym, records: dates.map(d => recordsStore[d]) };
+    }
+
+    function computeMonthlySummary(records) {
+      return PARAMETERS.map(param => {
+        if (param.isLatest) {
+          const latestRec = records.length ? records[records.length - 1] : null;
+          const row = latestRec ? (latestRec.rows || []).find(r => r.id === param.id) : null;
+          return {
+            id: param.id,
+            label: param.label,
+            isLatest: true,
+            mine: row ? String(row.mine ?? '0') : '0',
+            outside: row ? String(row.outside ?? '0') : '0',
+            total: row ? String(row.total ?? '0') : '0'
+          };
+        }
+
+        const minSeg = param.type === 'pair' ? 2 : 1;
+        const mineVals = records.map(r => ((r.rows || []).find(x => x.id === param.id) || {}).mine || (minSeg === 2 ? '0/0' : '0'));
+        const outVals  = records.map(r => ((r.rows || []).find(x => x.id === param.id) || {}).outside || (minSeg === 2 ? '0/0' : '0'));
+        const mineSum = sumSlashArray(mineVals, minSeg);
+        const outSum  = sumSlashArray(outVals, minSeg);
+        const totalSum = sumSlashValues(mineSum, outSum);
+
+        return {
+          id: param.id,
+          label: param.label,
+          isLatest: false,
+          mine: mineSum,
+          outside: outSum,
+          total: totalSum
+        };
+      });
+    }
+
+    function renderDashboard() {
+      const { ym, records } = getFilteredMonthlyRecords();
+      const daysInMonth = getDaysInMonth(ym);
+      const summary = computeMonthlySummary(records);
+
+      // Extract KPIs
+      const pepTbtTotal = summary.find(s => s.id === 1)?.total || '0/0';
+      const awardsTotal = parseNum(summary.find(s => s.id === 2)?.total);
+      const initTotal   = parseNum(summary.find(s => s.id === 3)?.total);
+      const uaucTotal   = summary.find(s => s.id === 6)?.total || '0/0';
+      const alcoholTotal = parseNum(summary.find(s => s.id === 8)?.total);
+      const incidentsTotal =
+        parseNum(summary.find(s => s.id === 9)?.total) +
+        parseNum(summary.find(s => s.id === 10)?.total) +
+        parseNum(summary.find(s => s.id === 12)?.total) +
+        sumAllSegments(summary.find(s => s.id === 13)?.total);
+
+      const kpis = [
+        { title: 'Days Reported', value: `${records.length} / ${daysInMonth}`, sub: formatMonthYear(ym), icon: 'calendar-check', color: 'blue' },
+        { title: 'Total Alcohol Tests', value: alcoholTotal.toLocaleString(), sub: 'Mine + Outside', icon: 'activity', color: 'indigo' },
+        { title: 'Pep / Tool Box Talks', value: pepTbtTotal, sub: 'Pep / TBT', icon: 'megaphone', color: 'emerald' },
+        { title: 'Unsafe Acts / Cond.', value: uaucTotal, sub: 'UA / UC', icon: 'alert-octagon', color: 'amber' },
+        { title: 'Awards & Initiatives', value: `${awardsTotal + initTotal}`, sub: `${awardsTotal} Awards • ${initTotal} Init.`, icon: 'award', color: 'purple' },
+        { title: 'Incidents / Injuries', value: `${incidentsTotal}`, sub: 'Sec/L&O/Fire/Inj', icon: 'shield-alert', color: incidentsTotal > 0 ? 'red' : 'teal' }
+      ];
+
+      const colorMap = {
+        blue: 'bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400',
+        indigo: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400',
+        emerald: 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400',
+        amber: 'bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400',
+        purple: 'bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400',
+        red: 'bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400',
+        teal: 'bg-teal-100 dark:bg-teal-900/40 text-teal-600 dark:text-teal-400'
+      };
+
+      const kpiContainer = document.getElementById('kpiCardsContainer');
+      if (kpiContainer) {
+        kpiContainer.innerHTML = kpis.map(k => `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">${k.title}</span>
+              <div class="p-1.5 rounded-lg ${colorMap[k.color]}">
+                <i data-lucide="${k.icon}" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-2 tracking-tight">${escapeHTML(k.value)}</div>
+            <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">${escapeHTML(k.sub)}</div>
+          </div>
+        `).join('');
+      }
+
+      // Render Consolidated Monthly Table (Mine Area LEFT, Outside Mine Area RIGHT)
+      const subEl = document.getElementById('monthlySummarySubtitle');
+      if (subEl) {
+        subEl.textContent = `${formatMonthYear(ym)} • Project: ${PROJECT_NAME} (${records.length} day${records.length === 1 ? '' : 's'} reported)`;
+      }
+
+      const tbody = document.getElementById('monthlySummaryBody');
+      if (tbody) {
+        tbody.innerHTML = summary.map(item => `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+            <td class="py-3 px-3 text-center font-bold text-slate-500 dark:text-slate-400 border-r border-slate-200 dark:border-slate-800">${item.id}</td>
+            <td class="py-3 px-4 font-medium text-slate-800 dark:text-slate-200 border-r border-slate-200 dark:border-slate-800">
+              ${escapeHTML(item.label)}
+              ${item.isLatest ? '<span class="ml-1.5 text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Latest Reported</span>' : ''}
+            </td>
+            <td class="py-3 px-4 text-center font-semibold border-r border-slate-200 dark:border-slate-800">${escapeHTML(item.mine)}</td>
+            <td class="py-3 px-4 text-center font-semibold border-r border-slate-200 dark:border-slate-800">${escapeHTML(item.outside)}</td>
+            <td class="py-3 px-4 text-center font-bold text-blue-700 dark:text-blue-400">${escapeHTML(item.total)}</td>
+          </tr>
+        `).join('');
+      }
+
+      safeCreateIcons();
+    }
+
+    function exportMonthlyCSV() {
+      const { ym, records } = getFilteredMonthlyRecords();
+      const summary = computeMonthlySummary(records);
+      const header = ['Sl. No.', 'Key Safety Parameter', 'Mine Area', 'Outside Mine Area', 'Total'];
+      const rows = summary.map(s => [
+        s.id,
+        `"${s.label.replace(/"/g, '""')}${s.isLatest ? ' (Latest Reported)' : ''}"`,
+        `"${s.mine}"`,
+        `"${s.outside}"`,
+        `"${s.total}"`
+      ]);
+      const csv = [header.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Monthly_Safety_Summary_${PROJECT_NAME}_${ym}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported PBNW Monthly Summary CSV.', 'success');
+    }
+
+    function exportMonthlyPDF() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('PDF library (jsPDF) failed to load. Please check your internet connection.', 'error');
+        return;
+      }
+
+      const { ym, records } = getFilteredMonthlyRecords();
+      const summary = computeMonthlySummary(records);
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+
+      if (typeof doc.autoTable !== 'function') {
+        showToast('PDF table plugin (AutoTable) failed to load.', 'error');
+        return;
+      }
+
+      doc.setTextColor(0, 0, 0);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13);
+      doc.text('Internal Safety Organisation (ISO), NML HQ', pageWidth / 2, 18, { align: 'center' });
+      doc.setFontSize(11.5);
+      doc.text(`Monthly Consolidated Safety Data Summary - ${formatMonthYear(ym)}`, pageWidth / 2, 24.5, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.text(`Project: ${PROJECT_NAME}   |   Days Reported: ${records.length} / ${getDaysInMonth(ym)}`, pageWidth / 2, 30.5, { align: 'center' });
+
+      doc.autoTable({
+        startY: 36,
+        margin: { left: 14, right: 14 },
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 9,
+          textColor: [0, 0, 0],
+          lineColor: [0, 0, 0],
+          lineWidth: 0.25,
+          cellPadding: 2.5,
+          valign: 'middle'
+        },
+        headStyles: {
+          fillColor: [254, 215, 170],
+          textColor: [0, 0, 0],
+          fontStyle: 'bold',
+          halign: 'center'
+        },
+        head: [['Sl. No.', 'Key Safety Parameter', 'Mine Area', 'Outside Mine Area', 'Total']],
+        body: summary.map(s => [
+          String(s.id),
+          s.label + (s.isLatest ? ' (Latest Reported)' : ''),
+          String(s.mine),
+          String(s.outside),
+          String(s.total)
+        ]),
+        columnStyles: {
+          0: { cellWidth: 14, halign: 'center' },
+          1: { cellWidth: 88, halign: 'left' },
+          2: { cellWidth: 27, halign: 'center' },
+          3: { cellWidth: 29, halign: 'center' },
+          4: { cellWidth: 24, halign: 'center', fontStyle: 'bold' }
+        }
+      });
+
+      const fname = `Monthly_Safety_Summary_${PROJECT_NAME}_${ym}.pdf`;
+      doc.save(fname);
+      showToast(`Exported "${fname}"`, 'success');
+    }
+
+    // =========================================================================
+    // 11. INITIALIZATION & KEYBOARD / NETWORK LISTENERS
+    // =========================================================================
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closePdfModal();
+        closeConfirmModal();
+      }
+    });
+
+    window.addEventListener('online', () => {
+      if (isCloudConfigured() && getPendingCount() > 0) {
+        syncWithGoogleSheets({ showFeedback: true });
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      loadPendingQueue();
+      loadRecordsFromStorage();
+      buildEntryTable();
+
+      syncDateDisplayFromISO(getTodayISO());
+      updateFilenamePreview();
+      checkOverwriteBanner();
+      switchTab('entry');
+      updateCloudUI();
+      safeCreateIcons();
+
+      if (isCloudConfigured()) {
+        syncWithGoogleSheets({ showFeedback: false });
+      }
+    });
+  </script>
+</body>
+</html>
